@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from playwright.async_api import async_playwright
 
 KEY=os.getenv("GEMINI_API_KEY");MODEL=os.getenv("GEMINI_MODEL","gemini-flash-latest")
+BACKUP=os.getenv("GEMINI_BACKUP_MODEL","gemini-flash-lite-latest")
 LOCAL=os.getenv("ALLOW_LOCAL")=="1";app=FastAPI(title="USER ZERO");runs={};tasks=set()
 PERSONAS={"confused":"You misread vague labels and get lost easily.","impatient":"You double-click, rush and expect instant feedback.",
 "novice":"You do not understand jargon or icons.","curious":"You try unusual paths and hidden controls.","mobile":"You use a small phone."}
@@ -29,8 +30,11 @@ State: {json.dumps(state)}
 Reply JSON: {{"action":"click|fill|done","id":0,"value":"safe test text, may be empty or invalid","reason":"short","issue":null or {{"title":"","description":"","severity":"Critical|High|Medium|Low","fix":"","confidence":0.0}}}}
 Report an issue only if the state shows evidence for it."""
     async with httpx.AsyncClient(timeout=60) as c:
-        r=await c.post(f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",headers={"x-goog-api-key":KEY},
-          json={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json"}})
+        for n,model in enumerate((MODEL,MODEL,BACKUP,BACKUP)):
+            r=await c.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",headers={"x-goog-api-key":KEY},
+              json={"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json"}})
+            if r.status_code not in(429,500,502,503,504): break
+            if n<3: await asyncio.sleep(2**n)
         r.raise_for_status()
         return json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
 
@@ -56,17 +60,22 @@ async def scan(run,url):
             await page.goto(url,timeout=30000)
             if await page.evaluate("document.documentElement.scrollWidth>innerWidth+2"):
                 await add(page,"Horizontal overflow","Page is wider than the screen.","High","Use fluid widths.",0.95)
-            if await page.evaluate("[...document.querySelectorAll('input:not([type=hidden]),textarea')].some(e=>!e.labels.length&&!e.getAttribute('aria-label'))"):
+            if await page.evaluate("[...document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea')].some(e=>!e.labels.length&&!e.getAttribute('aria-label')&&!e.getAttribute('aria-labelledby'))"):
                 await add(page,"Unlabelled form field","A field has no accessible label.","Medium","Add a <label>.",0.9)
+            ai,k=bool(KEY),0
             for step in range(8):
                 els=await page.evaluate(SCAN)
                 els=[e for e in els if not any(w in e["label"].lower() for w in RISKY)]
                 run["screenshot"]=await shot(page);run["page"]=page.url;run["progress"]=step*12
                 state={"url":page.url,"text":(await page.inner_text("body"))[:2500],"elements":els,"history":run["log"],"errors":errors}
-                if KEY: d=await decide(run["persona"],state)
-                else:
+                if ai:
+                    try: d=await decide(run["persona"],state)
+                    except Exception:
+                        ai=False;run["mode"]="Gemini unavailable, so scripted checks with no AI"
+                if not ai:
                     todo=[e for e in els if e["tag"]=="button"]
-                    d={"action":"click","id":todo[step]["id"],"reason":"Scripted button check"} if step<len(todo) else {"action":"done"}
+                    d={"action":"click","id":todo[k]["id"],"reason":"Scripted button check"} if k<len(todo) else {"action":"done"}
+                if not ai: k+=1
                 if d.get("issue"):
                     i=d["issue"];await add(page,i["title"],i["description"],i["severity"],i["fix"],i["confidence"])
                 e=next((e for e in els if e["id"]==d.get("id")),None)
