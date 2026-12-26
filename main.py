@@ -67,6 +67,9 @@ async def scan(run,url):
                 await add(page,"Horizontal overflow","Page is wider than the screen.","High","Use fluid widths.",0.95)
             if await page.evaluate("[...document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea')].some(e=>!e.labels.length&&!e.getAttribute('aria-label')&&!e.getAttribute('aria-labelledby'))"):
                 await add(page,"Unlabelled form field","A field has no accessible label.","Medium","Add a <label>.",0.9)
+            txt=(await page.inner_text("body")).lower()
+            if len(txt)<1500 and any(w in txt for w in("security verification","verify you are human","verifying you are human","checking your browser")):
+                raise ValueError("This site blocked automated visitors, so it could not be tested. Try another site.")
             ai,k=bool(KEY),0
             for step in range(8):
                 els=await page.evaluate(SCAN)
