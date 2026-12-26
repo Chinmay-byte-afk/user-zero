@@ -59,7 +59,8 @@ async def scan(run,url):
                     if q.url.startswith("http"): check(q.url)
                     await route.continue_()
                 except (ValueError,OSError): await route.abort()
-            await page.route("**/*",guard)
+            await page.context.route("**/*",guard)
+            extra=[];page.on("popup",lambda w:extra.append(w));page.on("download",lambda f:extra.append(f))
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             await page.goto(url,timeout=30000)
             if await page.evaluate("document.documentElement.scrollWidth>innerWidth+2"):
@@ -86,14 +87,17 @@ async def scan(run,url):
                 if d["action"]=="done" or not e:break
                 loc=page.locator(f'[data-uz="{e["id"]}"]');name=e["label"] or e["tag"]
                 run["action"]=f'{d["action"]} "{name}"';run["reason"]=d.get("reason","")
-                before=(page.url,await page.content(),len(errors))
+                before=(page.url,await page.content(),len(errors));seen=len(extra)
+                href=e.get("href") or "";link=href not in("","#") and not href.startswith("javascript:")
+                quiet=link or e["tag"] in("textarea","select") or e["tag"]=="input" and e["type"] not in("submit","button")
                 try:
+                    await loc.scroll_into_view_if_needed(timeout=3000);y=await page.evaluate("scrollY")
                     if d["action"]=="fill": await loc.fill(d.get("value",""),timeout=3000)
                     else: await (loc.dblclick if run["persona"]=="impatient" else loc.click)(timeout=3000)
                     await page.wait_for_timeout(700)
                     run["log"].append(run["action"])
                     if len(errors)>before[2]: await add(page,f"Script error after {name}",errors[-1],"Critical","Fix the JavaScript exception.",1.0)
-                    elif d["action"]=="click" and before[:2]==(page.url,await page.content()):
+                    elif d["action"]=="click" and not quiet and len(extra)==seen and y==await page.evaluate("scrollY") and before[:2]==(page.url,await page.content()):
                         await add(page,f"No feedback from “{name}”","Clicking changed neither page nor URL.","Medium","Show a visible response.",0.7)
                 except Exception as x: run["log"].append(f"failed: {run['action']} ({type(x).__name__})")
             run["screenshot"]=await shot(page);await b.close()
