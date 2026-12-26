@@ -1,13 +1,47 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>USER ZERO</title>
-<style>body{margin:0 auto;max-width:1100px;padding:24px;background:#0d0b14;color:#eeeaf7;font:15px system-ui}h1{font-size:clamp(36px,7vw,68px);letter-spacing:-.04em;margin:8px 0}
-form,.g{display:flex;gap:12px;flex-wrap:wrap}input,select,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #393349;background:#181523;color:inherit}input{flex:1;min-width:220px}button{background:#b69cff;color:#120c24;font-weight:700}
-.g>div{flex:1;min-width:300px}img{max-width:100%;border-radius:8px}article{background:#181523;border-radius:12px;padding:16px;margin:12px 0;border-left:5px solid #7fb4ff}.Critical{border-color:#ff5d73}.High{border-color:#ff9d4d}.Medium{border-color:#ffd65c}progress{width:100%}</style>
-<h1>USER ZERO</h1><p>The AI that becomes your worst customer.</p>
-<form id=f><input id=u type=url required aria-label="Website URL" placeholder="https://your-site.com"><select id=p aria-label=Persona><option value=confused>Confused user<option value=impatient>Impatient user<option value=novice>Non-tech-savvy user<option value=curious>Curious user<option value=mobile>Mobile-first user</select><button>Start scan</button></form>
-<p id=s role=status></p><progress id=pr max=100 value=0 aria-label=Progress></progress><div class=g><div><img id=im alt=""><ol id=l></ol></div><div id=r></div></div>
-<script>u.value=location.origin+'/demo';let t
-const h=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),rank=['Critical','High','Medium','Low']
-f.onsubmit=async e=>{e.preventDefault();clearTimeout(t);const q=await fetch('/api/scans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,persona:p.value})}),j=await q.json();if(!q.ok)return s.textContent=j.detail;poll(j.id)}
-async function poll(i){const d=await(await fetch('/api/scans/'+i)).json();s.textContent=`${d.mode}. ${d.status}: ${d.action}. ${d.reason} (${d.page})`;pr.value=d.progress;if(d.screenshot)im.src=d.screenshot,im.alt='Current page';l.innerHTML=d.log.map(x=>'<li>'+h(x)).join('')
-r.innerHTML=`<h2>${d.issues.length} problems found</h2>`+d.issues.sort((a,b)=>rank.indexOf(a.severity)-rank.indexOf(b.severity)).map(x=>`<article class="${h(x.severity)}"><h3>${h(x.severity)}: ${h(x.title)}</h3><p>${h(x.description)}<p><b>Fix:</b> ${h(x.fix)}<p>Confidence ${Math.round(x.confidence*100)}%. ${h(x.url)}<details><summary>Evidence and steps</summary><ol>${x.steps.map(v=>'<li>'+h(v)).join('')}</ol><img src="${x.screenshot}" alt="Screenshot evidence"></details></article>`).join('')
-if(d.status=='running')t=setTimeout(poll,1000,i)}</script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>USER ZERO</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#12081f;--card:#1d1030;--line:#3b2a57;--ink:#f6f1ff;--mute:#b9a9d6;--pink:#ff3d81;--cyan:#38e8ff;--yellow:#ffd34e;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg) radial-gradient(#ffffff12 1px,transparent 1px) 0 0/22px 22px;color:var(--ink);font:16px/1.5 'Atkinson Hyperlegible',system-ui,sans-serif}
+main,footer{max-width:1120px;margin:auto;padding:24px}h1,h2,h3{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:0 0 8px;line-height:1.1}
+h1{font-size:clamp(52px,11vw,128px);letter-spacing:-.04em;text-shadow:-5px -3px var(--cyan),5px 3px var(--pink)}
+.tag{font-size:22px;color:var(--mute);max-width:36em}
+form{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:28px}
+.row{display:flex;gap:12px;flex-wrap:wrap}input[type=url]{flex:1;min-width:220px;padding:16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{font:700 17px 'Atkinson Hyperlegible',system-ui;background:var(--yellow);color:var(--bg);border:0;border-radius:10px;padding:16px 30px;cursor:pointer;box-shadow:5px 5px var(--pink)}button:active{transform:translate(3px,3px);box-shadow:2px 2px var(--pink)}button:disabled{opacity:.6;cursor:wait}
+fieldset{border:0;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}legend{margin-bottom:10px;font-weight:700}
+fieldset label{cursor:pointer}fieldset input{position:absolute;opacity:0}fieldset span{display:block;height:100%;border:2px solid var(--line);border-radius:14px;padding:12px;color:var(--mute);font-size:14px}fieldset b{display:block;color:var(--ink);font-size:16px}
+input:checked+span{border-color:var(--cyan);background:#38e8ff1a}input:focus-visible+span,input[type=url]:focus-visible,button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+#status{margin:28px 0 8px;font-weight:700}#status.bad{color:var(--pink)}#bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--pink));transition:width .6s}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px;margin-top:24px;align-items:start}
+.win{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}.win header{padding:10px 14px;color:var(--mute);font-size:13px;overflow-wrap:anywhere}.win header::before{content:"●●●";color:var(--pink);margin-right:12px}
+img{display:block;width:100%}.empty{padding:60px 20px;text-align:center;color:var(--mute)}ol{padding-left:22px;color:var(--mute)}
+#counts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}#counts span{border:1px solid var(--c);color:var(--c);border-radius:99px;padding:3px 12px}
+#issues{display:flex;flex-direction:column;gap:14px}article{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:14px;padding:18px;overflow-wrap:anywhere}article h3 small{color:var(--c);font-size:14px;display:block}summary{cursor:pointer;color:var(--cyan)}article img{border-radius:8px}
+.Critical{--c:#ff5d73}.High{--c:#ff9d4d}.Medium{--c:#ffd34e}.Low{--c:#38e8ff}
+footer{border-top:1px solid var(--line);margin-top:48px;text-align:center;color:var(--mute)}footer strong{color:var(--ink);font-size:19px}a{color:var(--cyan)}
+</style></head><body><main>
+<h1>USER ZERO</h1><p class="tag">The AI that becomes your worst customer. Pick a difficult visitor, point them at your website and see where they get stuck.</p>
+<form id="f"><div class="row"><input type="url" id="url" required aria-label="Website URL" placeholder="https://your-site.com"><button id="go">Start scan</button></div>
+<fieldset><legend>Who is visiting today?</legend></fieldset></form>
+<p id="status" role="status">Ready. The demo site is filled in for you.</p><div id="bar" role="progressbar" aria-label="Scan progress"><i></i></div>
+<div class="cols"><section><div class="win"><header id="addr">Live browser</header><div class="empty" id="wait">The agent’s view appears here.</div><img id="shot" alt="Current page in the test browser" hidden></div><ol id="log"></ol></section>
+<section><h2 id="total">Problems</h2><div id="counts"></div><div id="issues"><p class="empty">No scan yet.</p></div></section></div></main>
+<footer><p><strong>Made by Chinmay Nair and Soham Siddhartha Mishra</strong></p><p>USER ZERO is our own original idea and project.<br>Built with Python, FastAPI, Playwright and Gemini. Scan only websites you own or have permission to test.</p><p>© 2026 · <a href="https://github.com/Chinmay-byte-afk/user-zero">View on GitHub</a></p></footer>
+<script>
+const $=s=>document.querySelector(s),h=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),rank=['Critical','High','Medium','Low']
+;[['confused','🌀 Confused','Gets lost and misreads labels'],['impatient','⚡ Impatient','Double-clicks and rushes'],['novice','🧓 Non-tech-savvy','Stumbles on jargon'],['curious','🔍 Curious','Presses unexpected things'],['mobile','📱 Mobile-first','Uses a small phone screen']].forEach(([v,n,d],i)=>$('fieldset').insertAdjacentHTML('beforeend',`<label><input type="radio" name="p" value="${v}" ${i?'':'checked'}><span><b>${n}</b>${d}</span></label>`))
+$('#url').value=location.origin+'/demo'
+let timer,shown=0
+const say=(t,bad)=>{$('#status').textContent=t;$('#status').className=bad?'bad':''},done=()=>$('#go').disabled=false
+$('#f').onsubmit=async e=>{e.preventDefault();clearTimeout(timer);$('#go').disabled=true;shown=0;$('#issues').innerHTML=$('#log').innerHTML=$('#counts').innerHTML='';$('#total').textContent='Problems';$('#shot').hidden=true;$('#wait').hidden=false;$('#bar i').style.width=0;say('Opening the browser…')
+try{const q=await fetch('/api/scans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('#url').value,persona:$('[name=p]:checked').value})}),j=await q.json();if(!q.ok)throw Error(typeof j.detail=='string'?j.detail:'Check the URL');poll(j.id)}catch(x){say('Could not start: '+x.message,true);done()}}
+async function poll(id){try{const q=await fetch('/api/scans/'+id);if(!q.ok)throw Error('scan not found. Start a new one');const d=await q.json()
+say(d.status=='error'?'Scan stopped: '+d.reason:d.status=='done'?`Scan complete (${d.mode})`:`${d.mode}: ${d.action}. ${d.reason}`,d.status=='error')
+$('#bar i').style.width=d.progress+'%';$('#addr').textContent=d.page
+if(d.screenshot){$('#shot').src=d.screenshot;$('#shot').hidden=false;$('#wait').hidden=true}
+$('#log').innerHTML=d.log.map(x=>`<li>${h(x)}</li>`).join('')
+d.issues.slice(shown).forEach(x=>{const s=rank.includes(x.severity)?x.severity:'Low';$('#issues').insertAdjacentHTML('beforeend',`<article class="${s}" style="order:${rank.indexOf(s)}"><h3><small>${s}</small>${h(x.title)}</h3><p>${h(x.description)}</p><p><b>Fix:</b> ${h(x.fix)}</p><p>Confidence ${Math.round(x.confidence*100)||0}% on ${h(x.url)}</p><details><summary>Evidence and steps</summary><ol>${x.steps.map(v=>`<li>${h(v)}</li>`).join('')}</ol><img src="${h(x.screenshot)}" alt="Screenshot evidence"></details></article>`)});shown=d.issues.length
+$('#total').textContent=`${shown} problem${shown==1?'':'s'} found`;$('#counts').innerHTML=rank.map(s=>`<span class="${s}">${d.issues.filter(x=>x.severity==s).length} ${s}</span>`).join('')
+if(d.status=='running')timer=setTimeout(poll,1000,id);else done()}catch(x){say('Lost contact with the server: '+x.message,true);done()}}
+</script></body></html>
