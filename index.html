@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>USER ZERO</title>
+<style>body{margin:0 auto;max-width:1100px;padding:24px;background:#0d0b14;color:#eeeaf7;font:15px system-ui}h1{font-size:clamp(36px,7vw,68px);letter-spacing:-.04em;margin:8px 0}
+form,.g{display:flex;gap:12px;flex-wrap:wrap}input,select,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #393349;background:#181523;color:inherit}input{flex:1;min-width:220px}button{background:#b69cff;color:#120c24;font-weight:700}
+.g>div{flex:1;min-width:300px}img{max-width:100%;border-radius:8px}article{background:#181523;border-radius:12px;padding:16px;margin:12px 0;border-left:5px solid #7fb4ff}.Critical{border-color:#ff5d73}.High{border-color:#ff9d4d}.Medium{border-color:#ffd65c}progress{width:100%}</style>
+<h1>USER ZERO</h1><p>The AI that becomes your worst customer.</p>
+<form id=f><input id=u type=url required aria-label="Website URL" placeholder="https://your-site.com"><select id=p aria-label=Persona><option value=confused>Confused user<option value=impatient>Impatient user<option value=novice>Non-tech-savvy user<option value=curious>Curious user<option value=mobile>Mobile-first user</select><button>Start scan</button></form>
+<p id=s role=status></p><progress id=pr max=100 value=0 aria-label=Progress></progress><div class=g><div><img id=im alt=""><ol id=l></ol></div><div id=r></div></div>
+<script>u.value=location.origin+'/demo';let t
+const h=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),rank=['Critical','High','Medium','Low']
+f.onsubmit=async e=>{e.preventDefault();clearTimeout(t);const q=await fetch('/api/scans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,persona:p.value})}),j=await q.json();if(!q.ok)return s.textContent=j.detail;poll(j.id)}
+async function poll(i){const d=await(await fetch('/api/scans/'+i)).json();s.textContent=`${d.mode}. ${d.status}: ${d.action}. ${d.reason} (${d.page})`;pr.value=d.progress;if(d.screenshot)im.src=d.screenshot,im.alt='Current page';l.innerHTML=d.log.map(x=>'<li>'+h(x)).join('')
+r.innerHTML=`<h2>${d.issues.length} problems found</h2>`+d.issues.sort((a,b)=>rank.indexOf(a.severity)-rank.indexOf(b.severity)).map(x=>`<article class="${h(x.severity)}"><h3>${h(x.severity)}: ${h(x.title)}</h3><p>${h(x.description)}<p><b>Fix:</b> ${h(x.fix)}<p>Confidence ${Math.round(x.confidence*100)}%. ${h(x.url)}<details><summary>Evidence and steps</summary><ol>${x.steps.map(v=>'<li>'+h(v)).join('')}</ol><img src="${x.screenshot}" alt="Screenshot evidence"></details></article>`).join('')
+if(d.status=='running')t=setTimeout(poll,1000,i)}</script>
