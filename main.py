@@ -70,8 +70,8 @@ async def scan(run,url):
                 state={"url":page.url,"text":(await page.inner_text("body"))[:2500],"elements":els,"history":run["log"],"errors":errors}
                 if ai:
                     try: d=await decide(run["persona"],state)
-                    except Exception:
-                        ai=False;run["mode"]="Gemini unavailable, so scripted checks with no AI"
+                    except Exception as x:
+                        ai=False;run["mode"]=f"Gemini unavailable ({getattr(getattr(x,'response',None),'status_code',type(x).__name__)}), so scripted checks with no AI"
                 if not ai:
                     todo=[e for e in els if e["tag"]=="button"]
                     d={"action":"click","id":todo[k]["id"],"reason":"Scripted button check"} if k<len(todo) else {"action":"done"}
