@@ -1,6 +1,6 @@
 import asyncio,base64,ipaddress,json,os,socket,uuid
 from urllib.parse import urlparse
-import httpx
+import httpx,netguard
 from fastapi import FastAPI,HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -48,8 +48,8 @@ async def scan(run,url):
         if any(i["title"]==title for i in run["issues"]):return
         run["issues"].append(dict(title=title,description=desc,severity=sev,fix=fix,confidence=conf,url=page.url,screenshot=await shot(page),steps=[f"Open {url}"]+run["log"]))
     try:
-        async with async_playwright() as p:
-            b=await p.chromium.launch()
+        async with netguard.guarded(not LOCAL) as proxy, async_playwright() as p:
+            b=await p.chromium.launch(proxy=proxy,args=["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"])
             m=run["persona"]=="mobile"
             page=await b.new_page(viewport={"width":375,"height":740} if m else {"width":1280,"height":800},service_workers="block")
             async def guard(route):
@@ -62,7 +62,8 @@ async def scan(run,url):
             await page.context.route("**/*",guard)
             extra=[];page.on("popup",lambda w:extra.append(w));page.on("download",lambda f:extra.append(f))
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-            await page.goto(url,timeout=30000)
+            first=await page.goto(url,timeout=30000)
+            if first and first.headers.get("x-user-zero")=="blocked": raise ValueError("Private addresses are blocked")
             if await page.evaluate("document.documentElement.scrollWidth>innerWidth+2"):
                 await add(page,"Horizontal overflow","Page is wider than the screen.","High","Use fluid widths.",0.95)
             if await page.evaluate("[...document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea')].some(e=>!e.labels.length&&!e.getAttribute('aria-label')&&!e.getAttribute('aria-labelledby'))"):
